@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<script>
+/* hata gösterici: sayfa açılırken bir hata olursa ekranın üstünde görünür */
+window.addEventListener('error',function(e){var d=document.createElement('pre');d.style.cssText='background:#fff3cd;color:#000;padding:10px;margin:0;white-space:pre-wrap;font:13px monospace;position:relative;z-index:99999';d.textContent='HATA: '+e.message+' (satır '+e.lineno+')';(document.body||document.documentElement).insertBefore(d,(document.body||document.documentElement).firstChild)});
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Öğrenci Değerlendirme Anketi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: üstte iki modlu çubuk (öğrenci ekranı / yönetim paneli); öğrenci tarafı tek sütun telefon akışı, panel geniş tablo çalışma alanı. */
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --ink:#132039; --muted:#58647d; --line:#d9dfeb;
+  --accent:#17478F; --accent-ink:#ffffff; --accent-soft:#e3ebf8;
+  --good-bg:#dff2e8; --good-fg:#0d5a38; --warn-bg:#fcefd0; --warn-fg:#7a4a00; --bad-bg:#fadcdb; --bad-fg:#8b1c1c;
+  --f-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --f-body:'Source Sans 3','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1424; --surface:#162038; --ink:#e7ecf6; --muted:#9ba8c3; --line:#2a3655;
+  --accent:#86adf0; --accent-ink:#0a1730; --accent-soft:#1c2a4c;
+  --good-bg:#12372a; --good-fg:#86d9b0; --warn-bg:#3c2f10; --warn-fg:#f0c46d; --bad-bg:#461d1d; --bad-fg:#f3a0a0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1424; --surface:#162038; --ink:#e7ecf6; --muted:#9ba8c3; --line:#2a3655;
+  --accent:#86adf0; --accent-ink:#0a1730; --accent-soft:#1c2a4c;
+  --good-bg:#12372a; --good-fg:#86d9b0; --warn-bg:#3c2f10; --warn-fg:#f0c46d; --bad-bg:#461d1d; --bad-fg:#f3a0a0; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+button,select,textarea,input{font:inherit;color:inherit}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line);
+  margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px))) calc(-1*max(16px,env(safe-area-inset-right,0px)));
+  padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.brand{font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.01em;margin:0}
+.brand small{display:block;font-family:var(--f-body);font-weight:500;font-size:12px;color:var(--muted);letter-spacing:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 14px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:18px auto 0}
+.note{background:var(--accent-soft);border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--ink);margin:0 0 14px}
+/* ---------- öğrenci ---------- */
+.phone{max-width:440px;margin:18px auto 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.phone h2{font-family:var(--f-display);font-size:22px;line-height:1.2;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-weight:600;font-size:13px;color:var(--muted)}
+.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:11px 10px;width:100%}
+.btn{border:0;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:13px 18px;font-weight:700;cursor:pointer;width:100%}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);width:auto}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 0 6px}
+.prog i{display:block;height:100%;background:var(--accent)}
+.prog-l{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted);margin:0 0 12px}
+.legend b{color:var(--ink)}
+.q{padding:12px 0;border-top:1px solid var(--line)}
+.q p{margin:0 0 8px}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.opt{min-height:62px;border:1px solid var(--line);background:var(--bg);border-radius:9px;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 0}
+.opt b{font-size:12px;line-height:1;color:var(--muted);font-weight:700}
+.opt i{font-style:normal;font-size:clamp(10px,2.85vw,13px);letter-spacing:-.2px;line-height:1.15;font-weight:600;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:none}
+.opt[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.opt[aria-pressed="true"] b,.opt[aria-pressed="true"] i{color:var(--accent-ink)}
+.acc{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--bg);overflow:hidden}
+.acc-h{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:13px 12px;cursor:pointer;font-weight:700;text-align:left}
+.acc-h[aria-expanded="true"]{background:var(--accent-soft)}
+.bd{font-size:12.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 9px;background:var(--surface);white-space:nowrap}
+.bd.ok{background:var(--good-bg);color:var(--good-fg);border-color:transparent}
+.acc-b{padding:2px 12px 10px}
+.acc-b .q:first-of-type{border-top:0}
+.inp{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:12px 10px;width:100%;font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.skm{min-height:20px;font-size:14px;font-weight:600}
+.skm.ok{color:var(--good-fg)} .skm.bad{color:var(--bad-fg)}
+.opt.sm{min-height:42px}
+.qr{margin:10px 0 12px}
+body.stu-on{background:light-dark(hsl(var(--sxh,220) 45% 96%),hsl(var(--sxh,220) 35% 10%));transition:background .4s}
+.sx-top{position:sticky;top:var(--sxb,0px);z-index:6;background:var(--surface);margin:0 -14px;padding:9px 14px 8px;border-bottom:1px solid var(--line)}
+.sx-pr{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.sx-m{max-width:620px;margin:0 auto;padding:12px 0 40px}
+#stu .nav .btn{white-space:nowrap}
+.sx-m h2{font-size:20px;line-height:1.25;margin:4px 0 4px}
+.sx-chip{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;animation:sxpop .45s ease}
+@keyframes sxpop{40%{transform:scale(1.15)}}
+.sx-hq{position:sticky;top:var(--sxt,58px);z-index:5;background:light-dark(hsl(var(--sxh,220) 45% 96%),hsl(var(--sxh,220) 35% 10%));font-weight:700;font-size:16px;line-height:1.3;padding:8px 2px 6px;border-bottom:2px solid var(--accent)}
+.sx-hd{position:sticky;top:calc(var(--sxt,58px) + var(--sxq,0px));z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 4px;margin:6px 0;box-shadow:0 4px 14px light-dark(#0001,#0005)}
+.sx-hd span{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:clamp(10.5px,2.9vw,12.5px);line-height:1.15;font-weight:700;color:var(--k)}
+.sx-hd span b{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--k);color:light-dark(#fff,#0d1424);font-size:13.5px;margin-bottom:4px}
+.k0{--k:light-dark(#17804a,#4fd08a)}.k1{--k:light-dark(#5b8f2a,#9bd55e)}.k2{--k:light-dark(#6b7385,#aab3c6)}.k3{--k:light-dark(#c06a12,#f2a24c)}.k4{--k:light-dark(#c2362c,#f07a6e)}
+.sx-r{padding:9px 0 10px;border-top:1px solid var(--line)}
+.sx-t{font-size:15px;line-height:1.3;margin-bottom:7px}.sx-t b{font-weight:600}.sx-t small{color:light-dark(#0f2f63,#ffffff);font-weight:700;font-size:14px;margin-left:8px}
+.sx-r.dn .sx-t b::after{content:" ✓";color:light-dark(#1d7a46,#7be0a4)}
+.sx-r.miss{animation:sxmiss 1.2s ease}@keyframes sxmiss{0%,60%{background:light-dark(#fde7c4,#5a3d12)}}
+.sx-g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.sx-c{height:42px;border:1.5px solid color-mix(in srgb,var(--k) 45%,var(--line));border-radius:21px;background:var(--surface);color:var(--k);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.sx-c[aria-pressed=true]{background:var(--k);border-color:var(--k);color:light-dark(#fff,#0d1424)}
+.sx-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sx-in{animation:sxin .32s ease}.sx-out{animation:sxout .26s ease forwards}
+@keyframes sxin{from{opacity:0;transform:translateX(36px)}}@keyframes sxout{to{opacity:0;transform:translateX(-36px)}}
+.sx-ok{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;white-space:nowrap;background:light-dark(#1d7a46,#2f9e63);color:#fff;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;box-shadow:0 6px 20px #0004}
+.sx-ok.warn{background:light-dark(#b45309,#d97706)}
+.sx-left{position:fixed;right:12px;bottom:14px;z-index:20;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:8px 14px;font-family:inherit;font-weight:700;font-size:13.5px;box-shadow:0 6px 20px #0004;cursor:pointer}
+.sx-left[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.sx-in,.sx-out,.sx-chip,.sx-r.miss{animation:none!important}}
+.ilr-top{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.ilr-top .big{font-size:34px;line-height:1;margin-right:10px}.ilr-top span{color:var(--muted)}
+.pb{display:inline-block;vertical-align:middle;width:min(260px,60%);height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 8px 8px 0}.pb i{display:block;height:100%;background:linear-gradient(90deg,#2f9e63,#7be0a4);border-radius:6px;transition:width .4s}
+.pp{font-size:13px}.bw .pb{width:70px;margin:0 6px 0 0;height:10px}
+.ilr-ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.st{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}.st.tam{background:var(--good-bg);color:var(--good-fg)}.st.dev{background:var(--warn-bg);color:var(--warn-fg)}.st.bas{background:var(--line);color:var(--muted)}
+.ilr{margin:0 0 8px}.ilr summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.ilr .sn{font-weight:700}.ilr .sm{color:var(--muted);font-size:13px}
+.qrc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.qrc div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}.qrc small{display:block;color:var(--muted);font-size:12px}.qrc b{font-size:16px}
+.agrp{font-size:15px;margin:18px 0 8px;color:var(--ink)}
+.abox{margin:0 0 12px}
+.al{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin:0 0 5px}
+.abox textarea{width:100%;min-height:76px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px;font:inherit;color:inherit}
+.dn{display:block;font-size:13.5px;font-weight:700;margin:0 0 5px;color:var(--ink)}
+.legend-s{position:sticky;top:calc(var(--barh,64px) + env(safe-area-inset-top,0px));z-index:5;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--surface);padding:8px 0;margin:0 0 10px;border-bottom:1px solid var(--line)}
+.legend-s span{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.legend-s b{font-size:15px;line-height:1}
+.legend-s i{font-style:normal;font-size:9px;line-height:1.15;color:var(--muted);overflow-wrap:normal;word-break:normal}.legend-s{gap:2px}
+.acc-h span:first-child{text-align:left}
+.kodlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;padding:0 12px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.nav{display:flex;gap:10px;margin-top:14px;align-items:center}
+.left{font-size:13px;color:var(--muted);flex:1;text-align:right}
+details.ob{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--bg)}
+details.ob summary{padding:10px 12px;cursor:pointer;font-weight:600}
+details.ob textarea{margin:0 10px 10px;width:calc(100% - 20px);min-height:84px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px}
+/* ---------- panel ---------- */
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin-bottom:12px}
+.ctl .field{margin:0;min-width:170px}
+.ctl .btn{width:auto;padding:10px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--surface)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{border:0;background:transparent;padding:10px 12px;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--surface);cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;z-index:2;user-select:none}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
+th:first-child{z-index:3}
+td.l,th.l{text-align:left}
+tr.pin td{font-weight:700;background:var(--accent-soft)}
+tr.pin td:first-child{background:var(--accent-soft)}
+td.good{background:var(--good-bg);color:var(--good-fg)}
+td.warn{background:var(--warn-bg);color:var(--warn-fg)}
+td.bad{background:var(--bad-bg);color:var(--bad-fg)}
+.mask{color:var(--muted);font-style:italic}
+.pend{color:#f2c46b}.done{color:#7be0a4}
+.key{display:flex;flex-wrap:wrap;gap:8px;font-size:12.5px;margin:10px 0 0;color:var(--muted)}
+.key span{padding:2px 8px;border-radius:5px}
+.ob-item{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.ob-item small{color:var(--muted);display:block;margin-bottom:3px}
+.sq h3{font-family:var(--f-display);margin:18px 0 6px;font-size:17px}
+.sq ol{margin:0;padding-left:22px}
+.sq li{margin-bottom:3px}
+.tag{font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;background:var(--warn-bg);color:var(--warn-fg);margin-left:6px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;z-index:20}
+@media (max-width:520px){#stu .card{padding:12px 8px}#stu .acc-b{padding:2px 6px 10px}body.stu-on{padding-left:14px;padding-right:14px;margin-left:0;margin-right:0}}
+@media (prefers-reduced-motion:no-preference){.prog i{transition:width .25s}}
+</style>
+</head>
+<body>
+
+
+<header class="bar">
+  <h1 class="brand">Öğrenci Değerlendirme Anketi<small>Prototip · örnek öğretmen adları ve örnek yanıtlarla</small></h1>
+  <div class="seg" role="group" aria-label="Görünüm">
+    <button id="m-stu" aria-pressed="false">Öğrenci ekranı</button>
+    <button id="m-pan" aria-pressed="true">Yönetim paneli</button>
+  </div>
+</header>
+
+<main>
+  <section id="stu" class="phone" hidden></section>
+  <section id="pan" class="wrap">
+    <p class="note">Bu paneli yalnızca yönetim görecek. Öğrenci gönderdiği anda sonucu görmez. Tabloda şube, rehber ve ders puanları yer alır. Deneme aşamasında örnek veri kapalı. Gönderilen her yanıt, tek öğrenci de olsa, n&lt;5 gizlemesi olmadan buraya düşer. 15 şube ve kodları tanımlı, yanıt gelmeyen şubeler 0 katılımla görünür. Sınıf, mevcut ve rehber adları 2024-2025 I. Anket Excel'inden, öğretmen adları henüz örnek.</p>
+    <div class="ctl">
+      <div class="field"><label for="fsrc">Veri</label><select id="fsrc"><option value="all">Örnek + gerçek yanıtlar</option><option value="real" selected>Gerçek yanıtlar (öğrenci gönderimleri)</option><option value="demo">Sadece örnek</option></select></div>
+      <div class="field"><label for="fsube">Şube</label><select id="fsube"></select></div>
+      <div class="field" id="fdw" hidden><label for="fders">Ders</label><select id="fders"></select></div>
+      <input class="inp" id="pkey" type="password" placeholder="Panel şifresi" style="display:none;max-width:200px"><button class="btn" id="b-load" style="display:none">Sunucudan yükle</button>
+      <button class="btn" id="b-regen">Örnek veriyi yenile</button>
+      <button class="btn ghost" id="b-clear">Örnek veriyi sil</button>
+      <button class="btn ghost" id="b-clearreal">Denemelerimi sil</button>
+      <button class="btn ghost" id="b-copy">Tabloyu Excel'e kopyala</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="out"></div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+/* 2026-2027 anket kadrosu: Anket_Tanımlama.xlsx (Beylikdüzü, Kağıthane, Üsküdar, Yeşilpınar) */
+const SIN = [{"kod":"05H1KU2121","sube":"Beylikdüzü","sev":5,"alan":"KU","mevcut":5,"rehber":"Özge Bozkurt","danisman":"Cemil Tunçay","T":{"mat":"Özge Kavzan","turkce":"Şeyda Metin","fen":"Cemil Tunçay","sos":"Dilek Akgün","ing":"Mehmet Güneyli"}},{"kod":"06C1KU2121","sube":"Beylikdüzü","sev":6,"alan":"KU","mevcut":5,"rehber":"Özge Bozkurt","danisman":"Cemil Tunçay","T":{"mat":"Özge Kavzan","turkce":"Şeyda Metin","fen":"Cemil Tunçay","sos":"Özlem Erdoğan","ing":"Mehmet Güneyli"}},{"kod":"07E2KU2121","sube":"Beylikdüzü","sev":7,"alan":"KU","mevcut":14,"rehber":"Özge Bozkurt","danisman":"Özge Kavzan","T":{"mat":"Özge Kavzan","turkce":"Serkan Olgun","fen":"Cemil Tunçay","sos":"Özlem Erdoğan","ing":"Mehmet Güneyli"}},{"kod":"08A2KU2121","sube":"Beylikdüzü","sev":8,"alan":"KU","mevcut":13,"rehber":"Özge Bozkurt","danisman":"Özlem Erdoğan","T":{"mat":"Mehmet Kabak","turkce":"Serkan Olgun","fen":"Cemil Tunçay","ink":"Özlem Erdoğan","ing":"Mehmet Güneyli","din":"Göksel Yıldırım"}},{"kod":"08A1KU2121","sube":"Beylikdüzü","sev":8,"alan":"KU","mevcut":16,"rehber":"Özge Bozkurt","danisman":"Mehmet Güneyli","T":{"mat":"Özge Kavzan","turkce":"Serkan Olgun","fen":"Cemil Tunçay","ink":"Özlem Erdoğan","ing":"Mehmet Güneyli","din":"Göksel Yıldırım"}},{"kod":"08B1KU2121","sube":"Beylikdüzü","sev":8,"alan":"KU","mevcut":16,"rehber":"Özge Bozkurt","danisman":"Şeyda Metin","T":{"mat":"Özge Kavzan","turkce":"Şeyda Metin","fen":"Cemil Tunçay","ink":"Özlem Erdoğan","ing":"Mehmet Güneyli","din":"Göksel Yıldırım"}},{"kod":"08H2KU2121","sube":"Beylikdüzü","sev":8,"alan":"KU","mevcut":9,"rehber":"Özge Bozkurt","danisman":"Cemil Tunçay","T":{"mat":"Özge Kavzan","turkce":"Serkan Olgun","fen":"Cemil Tunçay","ink":"Özlem Erdoğan","ing":"Mehmet Güneyli","din":"Göksel Yıldırım"}},{"kod":"09G2GE2121","sube":"Beylikdüzü","sev":9,"alan":"GE","mevcut":3,"rehber":"Özge Bozkurt","danisman":"Yılmaz Altuğ","T":{"fizik":"Saime Erdoğan","kimya":"Sara Tuğcu","biyo":"Yılmaz Altuğ","tytmat":"Özge Kavzan","edeb":"Serkan Olgun","tarih":"Dilek Akgün","cog":"Alpcan Yücedağ"}},{"kod":"10C2GE2121","sube":"Beylikdüzü","sev":10,"alan":"GE","mevcut":5,"rehber":"Özge Bozkurt","danisman":"Yılmaz Altuğ","T":{"fizik":"Saime Erdoğan","kimya":"Sara Tuğcu","biyo":"Yılmaz Altuğ","tytmat":"Özge Kavzan","edeb":"Serkan Olgun","tarih":"Dilek Akgün","cog":"Alpcan Yücedağ"}},{"kod":"11E1EŞ2121","sube":"Beylikdüzü","sev":11,"alan":"EŞ","mevcut":2,"rehber":"Özge Bozkurt","danisman":"Özge Bozkurt","T":{"tytmat":"Mehmet Kabak","aytmat":"Mehmet Kabak","geo":"Murat Halim Berber","edeb":"Serkan Olgun","tarih":"Dilek Akgün","cog":"Alpcan Yücedağ","fels":"Göksel Yıldırım","din":"Göksel Yıldırım"}},{"kod":"11D2SA2121","sube":"Beylikdüzü","sev":11,"alan":"SA","mevcut":9,"rehber":"Özge Bozkurt","danisman":"Saime Erdoğan","T":{"fizik":"Saime Erdoğan","kimya":"Sara Tuğcu","biyo":"Yılmaz Altuğ","tytmat":"Mehmet Kabak","aytmat":"Mehmet Kabak","geo":"Murat Halim Berber","edeb":"Serkan Olgun"}},{"kod":"12F1EŞ2121","sube":"Beylikdüzü","sev":12,"alan":"EŞ","mevcut":18,"rehber":"Özge Bozkurt","danisman":"Murat Halim Berber","T":{"tytmat":"Murat Halim Berber","aytmat":"Mehmet Kabak","geo":"Murat Halim Berber","edeb":"Serkan Olgun","tarih":"Dilek Akgün","cog":"Alpcan Yücedağ","fels":"Göksel Yıldırım","din":"Göksel Yıldırım"}},{"kod":"12F2SA2121","sube":"Beylikdüzü","sev":12,"alan":"SA","mevcut":15,"rehber":"Özge Bozkurt","danisman":"Sara Tuğcu","T":{"fizik":"Saime Erdoğan","kimya":"Sara Tuğcu","biyo":"Yılmaz Altuğ","tytmat":"Mehmet Kabak","aytmat":"Murat Halim Berber","geo":"Murat Halim Berber","edeb":"Serkan Olgun"}},{"kod":"12G1SA2121","sube":"Beylikdüzü","sev":12,"alan":"SA","mevcut":15,"rehber":"Özge Bozkurt","danisman":"Yılmaz Altuğ","T":{"fizik":"Saime Erdoğan","kimya":"Sara Tuğcu","biyo":"Yılmaz Altuğ","tytmat":"Mehmet Kabak","aytmat":"Murat Halim Berber","geo":"Murat Halim Berber","edeb":"Serkan Olgun"}},{"kod":"08B2GN2121","sube":"Beylikdüzü","sev":8,"alan":"GN","mevcut":6,"rehber":"Özge Bozkurt","danisman":"Serkan Olgun","T":{"mat":"Özge Kavzan","turkce":"Serkan Olgun","fen":"Cemil Tunçay","ink":"Özlem Erdoğan","ing":"Mehmet Güneyli","din":"Göksel Yıldırım"}},{"kod":"07A1KU2114","sube":"Üsküdar","sev":7,"alan":"KU","mevcut":12,"rehber":"Hümeyra Aydın","danisman":"Elif Demir","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","sos":"Gonca Kavallı","ing":"Osman Kan"}},{"kod":"07B1KU2114","sube":"Üsküdar","sev":7,"alan":"KU","mevcut":9,"rehber":"Hümeyra Aydın","danisman":"Elif Demir","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","sos":"Gonca Kavallı","ing":"Osman Kan"}},{"kod":"08V2GN2114","sube":"Üsküdar","sev":8,"alan":"GN","mevcut":8,"rehber":"Hümeyra Aydın","danisman":"Edanur Balcı","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","ink":"Gonca Kavallı","ing":"Osman Kan","din":"Emre Aydın"}},{"kod":"08A1KU2114","sube":"Üsküdar","sev":8,"alan":"KU","mevcut":18,"rehber":"Hümeyra Aydın","danisman":"Edanur Balcı","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","ink":"Gonca Kavallı","ing":"Osman Kan","din":"Emre Aydın"}},{"kod":"08B1KU2114","sube":"Üsküdar","sev":8,"alan":"KU","mevcut":18,"rehber":"Hümeyra Aydın","danisman":"Hatice Ebrar Bolat","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","ink":"Gonca Kavallı","ing":"Osman Kan","din":"Emre Aydın"}},{"kod":"08C2KU2114","sube":"Üsküdar","sev":8,"alan":"KU","mevcut":17,"rehber":"Hümeyra Aydın","danisman":"Osman Kan","T":{"mat":"Edanur Balcı","turkce":"Hatice Ebrar Bolat","fen":"Elif Demir","ink":"Gonca Kavallı","ing":"Osman Kan","din":"Emre Aydın"}},{"kod":"09A2GE2114","sube":"Üsküdar","sev":9,"alan":"GE","mevcut":5,"rehber":"Hümeyra Aydın","danisman":"Nurcan Özkan","T":{"fizik":"Kaan Alkılıç","kimya":"Murat Çolak","biyo":"Seda Kaya","tytmat":"Erkan Çimen","edeb":"Hatice Ebrar Bolat","tarih":"Gonca Kavallı","cog":"Nurcan Özkan"}},{"kod":"11A2SA2114","sube":"Üsküdar","sev":11,"alan":"SA","mevcut":10,"rehber":"Hümeyra Aydın","danisman":"Murat Çolak","T":{"fizik":"Kaan Alkılıç","kimya":"Murat Çolak","biyo":"Seda Kaya","tytmat":"Erkan Çimen","aytmat":"Erkan Çimen","geo":"Mete Fırat","edeb":"Hatice Ebrar Bolat"}},{"kod":"11A1EŞ2114","sube":"Üsküdar","sev":11,"alan":"EŞ","mevcut":8,"rehber":"Hümeyra Aydın","danisman":"Erkan Çimen","T":{"tytmat":"Erkan Çimen","aytmat":"Erkan Çimen","geo":"Mete Fırat","edeb":"Hatice Ebrar Bolat","tarih":"Gonca Kavallı","cog":"Nurcan Özkan"}},{"kod":"12A2SA2114","sube":"Üsküdar","sev":12,"alan":"SA","mevcut":17,"rehber":"Hümeyra Aydın","danisman":"Kaan Alkılıç","T":{"fizik":"Kaan Alkılıç","kimya":"Murat Çolak","biyo":"Seda Kaya","tytmat":"Erkan Çimen","aytmat":"Erkan Çimen","geo":"Mete Fırat","edeb":"Hatice Ebrar Bolat"}},{"kod":"12A1EŞ2114","sube":"Üsküdar","sev":12,"alan":"EŞ","mevcut":17,"rehber":"Hümeyra Aydın","danisman":"Gonca Kavallı","T":{"tytmat":"Erkan Çimen","aytmat":"Erkan Çimen","geo":"Mete Fırat","edeb":"Hatice Ebrar Bolat","tarih":"Gonca Kavallı","cog":"Nurcan Özkan","fels":"Bahar Mediha Şoher","din":"Emre Aydın"}},{"kod":"05L2KU2081","sube":"Yeşilpınar","sev":5,"alan":"KU","mevcut":4,"rehber":"Hilal Apaçık","danisman":"Ramazan Faruk Kahraman","T":{"mat":"Ramazan Faruk Kahraman","turkce":"Selçuk Erdem","fen":"Ayşe Nur Doğan","sos":"Orhan Bekdaş","ing":"Osman Kan"}},{"kod":"06L1KU2081","sube":"Yeşilpınar","sev":6,"alan":"KU","mevcut":6,"rehber":"Hilal Apaçık","danisman":"Ramazan Faruk Kahraman","T":{"mat":"Ramazan Faruk Kahraman","turkce":"Selçuk Erdem","fen":"Ayşe Nur Doğan","sos":"Orhan Bekdaş","ing":"Osman Kan"}},{"kod":"07K2KU2081","sube":"Yeşilpınar","sev":7,"alan":"KU","mevcut":14,"rehber":"Hilal Apaçık","danisman":"Selçuk Erdem","T":{"mat":"Derya Karaduman","turkce":"Selçuk Erdem","fen":"Ayşe Nur Doğan","sos":"Orhan Bekdaş","ing":"Osman Kan"}},{"kod":"07K1KU2081","sube":"Yeşilpınar","sev":7,"alan":"KU","mevcut":17,"rehber":"Hilal Apaçık","danisman":"Selçuk Erdem","T":{"mat":"Derya Karaduman","turkce":"Selçuk Erdem","fen":"Ayşe Nur Doğan","sos":"Orhan Bekdaş","ing":"Osman Kan"}},{"kod":"08E2KU2081","sube":"Yeşilpınar","sev":8,"alan":"KU","mevcut":19,"rehber":"Hilal Apaçık","danisman":"Ayşe Nur Doğan","T":{"mat":"Derya Karaduman","turkce":"Hasret Taştan","fen":"Ayşe Nur Doğan","ink":"Orhan Bekdaş","ing":"Osman Kan","din":"Melek Çimen"}},{"kod":"08F2KU2081","sube":"Yeşilpınar","sev":8,"alan":"KU","mevcut":19,"rehber":"Hilal Apaçık","danisman":"Hasret Taştan","T":{"mat":"Derya Karaduman","turkce":"Hasret Taştan","fen":"Ayşe Nur Doğan","ink":"Orhan Bekdaş","ing":"Osman Kan","din":"Melek Çimen"}},{"kod":"08E1KU2081","sube":"Yeşilpınar","sev":8,"alan":"KU","mevcut":18,"rehber":"Hilal Apaçık","danisman":"Ayşe Nur Doğan","T":{"mat":"Derya Karaduman","turkce":"Hasret Taştan","fen":"Ayşe Nur Doğan","ink":"Orhan Bekdaş","ing":"Osman Kan","din":"Melek Çimen"}},{"kod":"08F1KU2081","sube":"Yeşilpınar","sev":8,"alan":"KU","mevcut":18,"rehber":"Hilal Apaçık","danisman":"Derya Karaduman","T":{"mat":"Derya Karaduman","turkce":"Hasret Taştan","fen":"Ayşe Nur Doğan","ink":"Orhan Bekdaş","ing":"Osman Kan","din":"Melek Çimen"}},{"kod":"08G1KU2081","sube":"Yeşilpınar","sev":8,"alan":"KU","mevcut":18,"rehber":"Hilal Apaçık","danisman":"Hasret Taştan","T":{"mat":"Derya Karaduman","turkce":"Hasret Taştan","fen":"Ayşe Nur Doğan","ink":"Orhan Bekdaş","ing":"Osman Kan","din":"Melek Çimen"}},{"kod":"10D1GE2081","sube":"Yeşilpınar","sev":10,"alan":"GE","mevcut":7,"rehber":"Meryem Rumeysa Arslan","danisman":"Zemine Topcu","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","tytmat":"Defne Altaş","edeb":"Hasret Taştan","tarih":"Orhan Bekdaş","cog":"Ümit Demir"}},{"kod":"11M1EŞ2081","sube":"Yeşilpınar","sev":11,"alan":"EŞ","mevcut":9,"rehber":"Meryem Rumeysa Arslan","danisman":"Arzu Kes Yılmaz","T":{"tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Selçuk Erdem","tarih":"Orhan Bekdaş","cog":"Ümit Demir","fels":"Arzu Kes Yılmaz"}},{"kod":"11C2SA2081","sube":"Yeşilpınar","sev":11,"alan":"SA","mevcut":18,"rehber":"Meryem Rumeysa Arslan","danisman":"Zemine Topcu","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","biyo":"Okan Pekdağ","tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Hasret Taştan"}},{"kod":"12B2EŞ2081","sube":"Yeşilpınar","sev":12,"alan":"EŞ","mevcut":15,"rehber":"Meryem Rumeysa Arslan","danisman":"Orhan Bekdaş","T":{"tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Selçuk Erdem","tarih":"Orhan Bekdaş","cog":"Ümit Demir","fels":"Arzu Kes Yılmaz"}},{"kod":"12B1EŞ2081","sube":"Yeşilpınar","sev":12,"alan":"EŞ","mevcut":18,"rehber":"Meryem Rumeysa Arslan","danisman":"Ümit Demir","T":{"tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Selçuk Erdem","tarih":"Orhan Bekdaş","cog":"Ümit Demir","fels":"Arzu Kes Yılmaz"}},{"kod":"12A2SA2081","sube":"Yeşilpınar","sev":12,"alan":"SA","mevcut":18,"rehber":"Meryem Rumeysa Arslan","danisman":"Okan Pekdağ","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","biyo":"Okan Pekdağ","tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Hasret Taştan"}},{"kod":"12A1SA2081","sube":"Yeşilpınar","sev":12,"alan":"SA","mevcut":20,"rehber":"Meryem Rumeysa Arslan","danisman":"Görkem Atabey","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","biyo":"Okan Pekdağ","tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Hasret Taştan"}},{"kod":"MZB3EŞ2081","sube":"Yeşilpınar","sev":"MZ","alan":"EŞ","mevcut":11,"rehber":"Meryem Rumeysa Arslan","danisman":"Defne Altaş","T":{"tytmat":"İsmail Kömürcü","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Selçuk Erdem","tarih":"Orhan Bekdaş","cog":"Ümit Demir","fels":"Arzu Kes Yılmaz"}},{"kod":"MZD3EŞ2081","sube":"Yeşilpınar","sev":"MZ","alan":"EŞ","mevcut":11,"rehber":"Meryem Rumeysa Arslan","danisman":"Orhan Bekdaş","T":{"tytmat":"İsmail Kömürcü","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Selçuk Erdem","tarih":"Orhan Bekdaş","cog":"Ümit Demir","fels":"Arzu Kes Yılmaz"}},{"kod":"MZA3SA2081","sube":"Yeşilpınar","sev":"MZ","alan":"SA","mevcut":12,"rehber":"Meryem Rumeysa Arslan","danisman":"Zemine Topcu","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","biyo":"Okan Pekdağ","tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Hasret Taştan"}},{"kod":"MZC3SA2081","sube":"Yeşilpınar","sev":"MZ","alan":"SA","mevcut":12,"rehber":"Meryem Rumeysa Arslan","danisman":"Defne Altaş","T":{"fizik":"Kurtuluş Şen","kimya":"Zemine Topcu","biyo":"Okan Pekdağ","tytmat":"Defne Altaş","aytmat":"Defne Altaş","geo":"Görkem Atabey","edeb":"Hasret Taştan"}},{"kod":"07B1KU2082","sube":"Kağıthane","sev":7,"alan":"KU","mevcut":18,"rehber":"Şeyma Gülen","danisman":"Muazzez Şevval İnci","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","sos":"Mustafa Çavdar","ing":"Canan Saki"}},{"kod":"07J1KU2082","sube":"Kağıthane","sev":7,"alan":"KU","mevcut":13,"rehber":"Şeyma Gülen","danisman":"Muazzez Şevval İnci","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","sos":"Mustafa Çavdar","ing":"Canan Saki"}},{"kod":"07K1KU2082","sube":"Kağıthane","sev":7,"alan":"KU","mevcut":16,"rehber":"Şeyma Gülen","danisman":"Muazzez Şevval İnci","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","sos":"Mustafa Çavdar","ing":"Canan Saki"}},{"kod":"08A1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":17,"rehber":"Şeyma Gülen","danisman":"Aleyna Özer","T":{"mat":"Ersoy Aydın","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08B1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":19,"rehber":"Şeyma Gülen","danisman":"Fatma Zehra Yıldırım","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08C1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":20,"rehber":"Gülcan Eroğlu","danisman":"Canan Saki","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Selen Çelik","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08D1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":20,"rehber":"Şeyma Gülen","danisman":"Firdevs Bozkaya","T":{"mat":"Rabia Fırat","turkce":"Selen Çelik","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08E1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":20,"rehber":"Şeyma Gülen","danisman":"Aleyna Özer","T":{"mat":"Rabia Fırat","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08F1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":19,"rehber":"Şeyma Gülen","danisman":"Selen Çelik","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Selen Çelik","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08G1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":22,"rehber":"Gülcan Eroğlu","danisman":"Rabia Fırat","T":{"mat":"Rabia Fırat","turkce":"Selen Çelik","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08H1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":19,"rehber":"Gülcan Eroğlu","danisman":"Fatma Zehra Yıldırım","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Selen Çelik","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08I1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":18,"rehber":"Şeyma Gülen","danisman":"Mustafa Çavdar","T":{"mat":"Rabia Fırat","turkce":"Muazzez Şevval İnci","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08J1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":20,"rehber":"Şeyma Gülen","danisman":"Canan Saki","T":{"mat":"Rabia Fırat","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08K1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":18,"rehber":"Şeyma Gülen","danisman":"Rabia Fırat","T":{"mat":"Rabia Fırat","turkce":"Muazzez Şevval İnci","fen":"Aleyna Özer","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08L1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":15,"rehber":"Şeyma Gülen","danisman":"Mustafa Çavdar","T":{"mat":"Fatma Zehra Yıldırım","turkce":"Selen Çelik","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"08M1KU2082","sube":"Kağıthane","sev":8,"alan":"KU","mevcut":19,"rehber":"Şeyma Gülen","danisman":"Mustafa Çavdar","T":{"mat":"Rabia Fırat","turkce":"Muazzez Şevval İnci","fen":"Firdevs Bozkaya","ink":"Mustafa Çavdar","ing":"Canan Saki","din":"Kübra İyidoğan"}},{"kod":"11A2EŞ2082","sube":"Kağıthane","sev":11,"alan":"EŞ","mevcut":7,"rehber":"Gülcan Eroğlu","danisman":"Yasemin Kaya","T":{"tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya","tarih":"Mustafa Çavdar","cog":"Ümit Demir","fels":"Şeyma Nur Satır"}},{"kod":"11B2SA2082","sube":"Kağıthane","sev":11,"alan":"SA","mevcut":12,"rehber":"Gülcan Eroğlu","danisman":"Ersoy Aydın","T":{"fizik":"Sinem Şenel","kimya":"Zemine Topcu","biyo":"Fadime Yıldız","tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya"}},{"kod":"12A2EŞ2082","sube":"Kağıthane","sev":12,"alan":"EŞ","mevcut":22,"rehber":"Gülcan Eroğlu","danisman":"Yasemin Kaya","T":{"tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya","tarih":"Mustafa Çavdar","cog":"Ümit Demir","fels":"Şeyma Nur Satır"}},{"kod":"12B2EŞ2082","sube":"Kağıthane","sev":12,"alan":"EŞ","mevcut":23,"rehber":"Gülcan Eroğlu","danisman":"Ümit Demir","T":{"tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya","tarih":"Mustafa Çavdar","cog":"Ümit Demir","fels":"Şeyma Nur Satır"}},{"kod":"12A2SA2082","sube":"Kağıthane","sev":12,"alan":"SA","mevcut":13,"rehber":"Gülcan Eroğlu","danisman":"Ersoy Aydın","T":{"fizik":"Sinem Şenel","kimya":"Zemine Topcu","biyo":"Fadime Yıldız","tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya"}},{"kod":"12B2SA2082","sube":"Kağıthane","sev":12,"alan":"SA","mevcut":18,"rehber":"Gülcan Eroğlu","danisman":"Sinem Şenel","T":{"fizik":"Sinem Şenel","kimya":"Zemine Topcu","biyo":"Fadime Yıldız","tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Muazzez Şevval İnci"}},{"kod":"12C2SA2082","sube":"Kağıthane","sev":12,"alan":"SA","mevcut":15,"rehber":"Gülcan Eroğlu","danisman":"Fadime Yıldız","T":{"fizik":"Sinem Şenel","kimya":"Zemine Topcu","biyo":"Fadime Yıldız","tytmat":"Harun Nayır","aytmat":"Harun Nayır","geo":"Harun Nayır","edeb":"Muazzez Şevval İnci"}},{"kod":"MZA3EŞ2082","sube":"Kağıthane","sev":"MZ","alan":"EŞ","mevcut":21,"rehber":"Gülcan Eroğlu","danisman":"Harun Nayır","T":{"tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya","tarih":"Mustafa Çavdar","cog":"Ümit Demir","fels":"Şeyma Nur Satır","din":"Kübra İyidoğan"}},{"kod":"MZB3SA2082","sube":"Kağıthane","sev":"MZ","alan":"SA","mevcut":21,"rehber":"Gülcan Eroğlu","danisman":"Zemine Topcu","T":{"fizik":"Sinem Şenel","kimya":"Zemine Topcu","biyo":"Fadime Yıldız","tytmat":"Ersoy Aydın","aytmat":"Ersoy Aydın","geo":"Harun Nayır","edeb":"Yasemin Kaya"}}];
+const CL = {}; SIN.forEach(c=>CL[c.kod]=c);
+const SKOD=(()=>{const o={},k={"080":"Ataşehir","128":"Bağcılar","105":"Bahçelievler","121":"Beylikdüzü","119":"Elvankent","137":"Etlik","110":"Halkalı","082":"Kağıthane","135":"Kartal","138":"Keçiören","142":"Ümraniye","114":"Üsküdar","125":"Yenimahalle","081":"Yeşilpınar"};for(const c in k)o[k[c]]=c;return o})(); const SUBELER0=null;
+const SUBELER = [...new Set(SIN.map(c=>c.sube))].sort((a,b)=>a.localeCompare(b,'tr'));
+const sl=s=>(SKOD[s]?SKOD[s]+' · ':'')+s;
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const SHOW=['A Katılıyorum','B Kısmen katılıyorum','C Kararsızım','D Katılmıyorum','E Hiç katılmıyorum'];
+const SC=v=>100-25*v;
+
+/* ---------- sorular (PDF'teki başlıklar ve maddeler) ---------- */
+const SECS=[
+{k:'mudur',t:'Müdür',s:'Müdür',items:['Şube müdürüne istediğim zaman ulaşabiliyorum.','Problemlerimizi ilgiyle dinliyor ve çözüm üretiyor.','Hepimize eşit mesafededir, adildir.','Şubedeki işleyişi sağlıklı şekilde yürütür (eğitim, iletişim, disiplin vb.).']},
+{k:'idari',t:'İdari Personel',s:'İdari',items:['Eğitim danışmanları bizlere karşı güler yüzlü ve ilgili davranıyor.','Seviyeli ve eşit mesafeli yaklaşırlar.','Kursla ilgili bilgilere hakim olduklarına inanıyorum.','İhtiyaç halinde yardım ve yönlendirmeleri yapıyorlar.','İstediğim zaman yerinde bulabiliyorum.']},
+{k:'temizlik',t:'Temizlik Personeli',s:'Temizlik',items:['Kursumuzun sınıfları, kütüphanesi temiz ve düzenlidir.','Lavabo ve tuvaletleri temiz buluyorum.','İhtiyaç halinde temizlikle ilgili anında müdahale ediliyor.','Temizlik görevlilerinin öğrencilerle iletişimi olması gereken düzeydedir.','Kılık kıyafet ve şahsi hijyenlerine özen gösterirler.']},
+{k:'danisman',t:'Danışman Öğretmen',s:'Danışman',items:['Danışman öğretmenim beni tanıyor.','Kendisiyle rahatlıkla iletişim kurabiliyorum.','Danışman öğretmenim belirli aralıklarla velimi arar ve görüşür.','Danışman öğretmenim sınav sonuçlarım hakkında geri bildirimde bulunur.','Danışman öğretmenim motive edicidir.']},
+{k:'sinav',t:'Sınavlar ve Eğitim',s:'Sınavlar',items:['Yıl içinde yapılan ve yapılacak olan sınavların sayılarını yeterli buluyorum.','Kursumuzda yapılan yazılı hazırlık çalışmalarını verimli buluyorum.','Hafta içi derslerinin belli bir plana göre hazırlandığını biliyorum.','Hafta içi derslerini faydalı ve verimli buluyorum.','Kursumuzun okul ve sınav başarımda benim için doğru bir seçim olduğunu düşünüyorum.','Sınav sorularını güncel buluyorum.','Sınavlar zamanında okunuyor ve ilan ediliyor.','Kursa gelmediğimde ailem bilgilendiriliyor.','Yazılı hazırlık çalışmalarındaki sorular gerçek yazılı sorularıyla birebir benzer.']},
+{k:'rehber',t:'Rehber Öğretmen (Koç)',s:'Rehber',items:["Rehber öğretmenimi (Koç'u) tanıyorum.",'Rehber öğretmenim ayda en az 1 kere benimle koçluk görüşmesi yapar.','Rehber öğretmenimle (Koçumla) rahatlıkla iletişim kurabiliyorum.','Kurum içi duyurular, sınav tarihleri ve organizasyonların düzenli bir şekilde yapılmasını sağlar.','Rehber öğretmenim (Koç) bize belli aralıklarla seminerler düzenliyor.','Rehber öğretmenimle yaptığım koçluk görüşmeleri oldukça verimli geçiyor.','Rehber öğretmenimden (Koçtan) genel olarak memnunum.']},
+{k:'dijital',t:'Dijital Platformlar',s:'Dijital',items:['Digital Ayna uygulaması hakkında bilgim var.','Digital Ayna uygulamasını aktif kullanıyorum.','Digital Ayna uygulamasının hem mobil hem de web uygulamasını kullanışlı buluyorum.','Digital Ayna üzerinden ödevlerimi takip edebiliyorum.',"Digital Ayna'yı ailemle birlikte takip ediyorum.",'Sınav sonuçlarıma Digital Ayna üzerinden ulaşıyorum.','Kursumuzun Instagram sayfasını takip ediyorum.']}
+];
+const SEC={}; SECS.forEach(s=>SEC[s.k]=s);
+const BQ=['Ders anlatımından memnunum.','Dersin konularına hakimdir.','Dersle ilgili sorularımızı cevapsız bırakmıyor.','Anlamadığımız konularda tekrar yapar.','Dersimize girmesinden memnunum.','Her ders zamanında yoklama alır.','Ders anlatımını sınıfın seviyesine göre ayarlar.','Derse zamanında girer.','Digital Ayna üzerinden ödev verir ve kontrol eder.','Her sınav sonrasında sınav sonuçlarımızı değerlendirir.','Kişisel bakımına ve dış görünüşüne özen gösterir.','Dersin zamanını verimli kullanır.','Öğrenciler arasında ayırımcılık yapmaz.','Ders için motive ediyor.','Bizlerle olan iletişiminden memnunum.'];
+const BATT=-1, BATTV=undefined; /* dikkat maddesi yok */
+/* Deneme aşamasında false: dikkat maddesi yanlış olsa da tüm işaretlemeler sonuca girer, yalnızca 'Dikkat hatası' sayılır. Gerçek uygulamada true yapılır. */
+const ATTEXCL=false;
+const DERS={turkce:'Türkçe',mat:'Matematik',fen:'Fen Bilimleri',sos:'Sosyal Bilgiler',ink:'T.C. İnkılap Tarihi ve Atatürkçülük',ing:'İngilizce',din:'Din Kültürü ve Ahlak Bilgisi',fizik:'Fizik',kimya:'Kimya',biyo:'Biyoloji',tytmat:'TYT Matematik',aytmat:'AYT Matematik',geo:'Geometri',edeb:'Türk Dili ve Edebiyatı',tarih:'Tarih',cog:'Coğrafya',fels:'Felsefe'};
+const DKEYS=Object.keys(DERS);
+function dersOf(c){ return DKEYS.filter(d=>c.T&&c.T[d]); }
+const sinifAd=c=>(typeof c.sev==='number'?c.sev+'. sınıf':'Mezun')+' · '+c.kod;
+const TOF=(r,d)=>(r&&r.T&&r.T[d])||((CL[r&&r.s]||{}).T||{})[d]||'—';
+const ACIKT={mudur:'Şube müdürüm ile ilgili izlenimlerim',idari:'İdari personel ile ilgili izlenimlerim',temizlik:'Temizlik personeli ile ilgili izlenimlerim',danisman:'Danışman öğretmenim ile ilgili izlenimlerim',sinav:'Sınavlar ve eğitim ile ilgili izlenimlerim',rehber:'Rehber öğretmenim (Koç) ile ilgili izlenimlerim',dijital:'Dijital platformlar ile ilgili izlenimlerim'};
+const LBL={}; SECS.forEach(s=>LBL['a:'+s.k]=s.t); DKEYS.forEach(d=>LBL['d:'+d]=DERS[d]);
+
+/* ---------- veri deposu ---------- */
+let DEMO=[], REAL=[], ALL=[];
+function loadReal(){try{return JSON.parse(localStorage.getItem('anket_gercek')||'[]')}catch(e){return []}}
+function saveReal(){try{localStorage.setItem('anket_gercek',JSON.stringify(REAL.slice(-200)))}catch(e){}}
+function refreshAll(){ALL=DEMO.concat(REAL)}
+const isOk=r=>true;
+
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const TXT={pos:['Hocamız dersi çok güzel anlatıyor.','Şube müdürümüze her zaman ulaşabiliyoruz.','Yayınlar çok faydalı, teşekkürler.','Koçluk görüşmeleri işime yarıyor.'],
+ neg:['Dersler bazen çok hızlı işleniyor.','Lavabolar daha sık temizlenebilir.','Yaprak testlerin sayısı az.','Sınav sonuçları geç ilan ediliyor.'],
+ neu:['Seminerler daha sık olabilir.','Digital Ayna ödev bildirimleri geç geliyor.']};
+function genDemo(seed){
+  const R=rng(seed);
+  const g=()=>{let u=0;while(!u)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())};
+  const B={}; const bias=(k,sd)=>(k in B)?B[k]:(B[k]=g()*sd);
+  const out=[];
+  SIN.forEach(c=>{
+    const bS=bias('s'+c.sube,0.03), bC=bias('c'+c.kod,0.03);
+    const n=Math.max(c.mevcut?1:0,Math.round(c.mevcut*(0.7+R()*0.27)));
+    const dl=dersOf(c);
+    for(let i=0;i<n;i++){
+      const mood=g()*0.06;
+      const ans=b=>{const s=0.92+b+mood+g()*0.08;return s>0.86?0:s>0.72?1:s>0.57?2:s>0.42?3:4};
+      const A={};
+      SECS.forEach(sec=>{
+        const b=bS+bC+bias(c.sube+sec.k,0.04);
+        A[sec.k]=sec.items.map((_,qi)=>{
+          if(sec.att===qi) return R()<0.97?sec.attV:Math.floor(R()*5);
+          return ans(b-(sec.k==='rehber'&&qi===4?0.12:0));
+        });
+      });
+      const D={};
+      dl.forEach(d=>{
+        const b=bS+bC+bias(c.sube+d,0.06);
+        D[d]=BQ.map((_,qi)=>qi===BATT?(R()<0.97?BATTV:Math.floor(R()*5)):ans(b));
+      });
+      const r={s:c.kod,_sube:c.sube,demo:true,A,D,acik:{}};
+      r.ok=isOk(r);
+      if(R()<0.12){
+        const keys=[...SECS.map(s=>'a:'+s.k),...dl.map(d=>'d:'+d)];
+        const k=keys[Math.floor(R()*keys.length)];
+        const pool=R()<0.5?TXT.pos:R()<0.6?TXT.neg:TXT.neu;
+        r.acik[k]=pool[Math.floor(R()*pool.length)];
+      }
+      out.push(r);
+    }
+  });
+  return out;
+}
+
+/* ---------- toplama ve hesap ---------- */
+/* Dikkat maddesi yanlışsa yalnızca o bölümün (rehber, dijital ya da o dersin) cevabı hesaba girmez; diğer bölümler girer. */
+function newAcc(){return {n:0,bad:0,A:{},An:{},D:{},Dn:{}}}
+function add(acc,r){
+  acc.n++; if(!r.ok)acc.bad++;
+  for(const k in r.A){const x=r.A[k],s=SEC[k];if(ATTEXCL&&s.att!=null&&x[s.att]!==s.attV)continue;const a=acc.A[k]||(acc.A[k]=new Array(x.length).fill(0));for(let i=0;i<x.length;i++)a[i]+=SC(x[i]);acc.An[k]=(acc.An[k]||0)+1}
+  for(const k in r.D){const x=r.D[k];if(ATTEXCL&&x[BATT]!==BATTV)continue;const a=acc.D[k]||(acc.D[k]=new Array(15).fill(0));for(let i=0;i<15;i++)a[i]+=SC(x[i]);acc.Dn[k]=(acc.Dn[k]||0)+1}
+}
+function avg(arr,n,skip){if(!arr||!n)return null;let s=0,c=0;for(let i=0;i<arr.length;i++){if(i!==skip){s+=arr[i];c++}}return s/(n*c)}
+function genelA(acc){let s=0,c=0;SECS.forEach(sec=>{const a=acc.A[sec.k];if(!a)return;a.forEach((v,i)=>{if(i!==sec.att){s+=v;c+=acc.An[sec.k]}})});return c?s/c:null}
+function bransOrt(acc){let s=0,c=0;for(const k in acc.D){acc.D[k].forEach((v,i)=>{if(i!==BATT){s+=v;c+=acc.Dn[k]}})}return c?s/c:null}
+
+/* ---------- tablo ---------- */
+const fmt=v=>v.toFixed(1).replace('.',',');
+const band=v=>v>=90?'good':v>=80?'':v>=70?'warn':'bad';
+function cScore(v,n){
+  if(n===0) return {x:'–',t:'–',v:null};
+  if(n!=null&&n<MINN) return {x:'n<5',t:'<span class="mask">n&lt;5</span>',v:null};
+  if(v==null) return {x:'–',t:'–',v:null};
+  return {x:fmt(v),t:fmt(v),v,cls:band(v)};
+}
+const cText=(x,l)=>({x:String(x),t:esc(x),v:String(x),l:l});
+const cNum=(x)=>({x:x==null?'–':String(x),t:x==null?'–':String(x),v:x});
+const cPct=(p)=>p==null?{x:'–',t:'–',v:null}:{x:fmt(p*100)+'%',t:fmt(p*100)+'%',v:p};
+const SORTS={ogr:{col:-1,dir:1},sube:{col:-1,dir:1},rehber:{col:-1,dir:1},brans:{col:-1,dir:1}};
+let LASTTSV='';
+function mkTable(tab,cols,pin,rows){
+  const st=SORTS[tab];
+  if(st.col>=0){
+    rows=[...rows].sort((a,b)=>{const x=a[st.col].v,y=b[st.col].v;if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='string'?x.localeCompare(y,'tr'):x-y)*st.dir});
+  }
+  const all=[...pin,...rows];
+  LASTTSV=[cols.map(c=>c.h).join('\t'),...all.map(r=>r.map(c=>c.x).join('\t'))].join('\n');
+  const th=cols.map((c,i)=>`<th data-c="${i}" class="${c.l?'l':''}" title="${esc(c.title||'')}">${esc(c.h)}${st.col===i?(st.dir>0?' ▲':' ▼'):''}</th>`).join('');
+  const tr=(r,p)=>`<tr class="${p?'pin':''}">${r.map((c,i)=>`<td class="${c.cls||''} ${c.l?'l':''}">${c.t}</td>`).join('')}</tr>`;
+  return `<div class="tw"><table data-tab="${tab}"><thead><tr>${th}</tr></thead><tbody>${pin.map(r=>tr(r,1)).join('')}${rows.map(r=>tr(r,0)).join('')}</tbody></table></div>
+  <div class="key"><span class="good">90 ve üzeri</span><span style="background:var(--surface);border:1px solid var(--line)">80-89,9</span><span class="warn">70-79,9</span><span class="bad">70 altı</span><span>n&lt;5: yeterli yanıt yok, puan gizlenir</span><span>Başlığa tıklayınca sıralanır</span></div>`;
+}
+
+/* ---------- paneller ---------- */
+let TAB='ilerleme', SUBE='*', SRC='real', MINN=1;
+const base=()=>SRC==='real'?REAL:SRC==='demo'?DEMO:ALL;
+const filtered=()=>base().filter(r=>SUBE==='*'||r._sube===SUBE);
+function head(label){return [{h:label,l:1},{h:'Mevcut'},{h:'Katılım',title:'Gelen yanıt sayısı'},{h:'Kat. %'},{h:'Dikkat hatası',title:'Dikkat maddesini yanlış işaretleyen öğrenci sayısı. O bölümün cevabı hesaba girmez.'}]}
+function baseCells(name,mev,acc){const kat=acc.n;return [cText(name,1),cNum(mev),cNum(kat),cPct(mev?kat/mev:null),cNum(acc.bad)]}
+
+function tSube(){
+  const rs=filtered(), byC=SUBE!=='*';
+  const G=new Map();
+  if(byC) SIN.filter(c=>c.sube===SUBE).forEach(c=>G.set(c.kod,{name:sinifAd(c),mev:c.mevcut,acc:newAcc(),cls:1}));
+  else SUBELER.forEach(s=>G.set(s,{name:sl(s),mev:0,acc:newAcc()}));
+  if(!byC) SIN.forEach(c=>G.get(c.sube).mev+=c.mevcut);
+  const tot=newAcc(); let tm=0;
+  SIN.forEach(c=>{if(!byC||c.sube===SUBE)tm+=c.mevcut});
+  rs.forEach(r=>{add(G.get(byC?r.s:r._sube).acc,r);add(tot,r)});
+  const cols=[...head(byC?'Sınıf':'Şube'),...SECS.map(s=>({h:s.s,title:s.t})),{h:'Genel',title:'A Formu tüm maddelerin ortalaması'},{h:'Branş ort.',title:'B Formu tüm ders maddelerinin ortalaması'}];
+  const row=g=>{const a=g.acc,m=g.cls?a.n:null;return [...baseCells(g.name,g.mev,a),...SECS.map(s=>cScore(avg(a.A[s.k],a.An[s.k],s.att),m)),cScore(genelA(a),m),cScore(bransOrt(a),m)]};
+  const pin=[row({name:byC?SUBE+' toplamı':'Kurum geneli',mev:tm,acc:tot})];
+  return mkTable('sube',cols,pin,[...G.values()].map(row));
+}
+const REHI=[0,1,2,3,4], REHL=['Tanıyorum','Koçluk görüşmesi','İletişim','Verimli görüşme','Memnunum'];
+function tRehber(){
+  const rs=filtered(), byC=SUBE!=='*';
+  const G=new Map(); const kf=c=>byC?c.kod:c.sube+'|'+(c.rehber||'—');
+  SIN.filter(c=>!byC||c.sube===SUBE).forEach(c=>{const k=kf(c);let g=G.get(k);if(!g){g={sube:c.sube,reh:c.rehber||'—',sinif:byC?sinifAd(c):'Tüm sınıflar',mev:0,acc:newAcc(),cls:byC};G.set(k,g)}g.mev+=c.mevcut});
+  const tot=newAcc(); let tm=0; SIN.forEach(c=>{if(!byC||c.sube===SUBE)tm+=c.mevcut});
+  rs.forEach(r=>{add(G.get(kf(CL[r.s])).acc,r);add(tot,r)});
+  const cols=[{h:'Şube',l:1},{h:'Rehber öğretmen',l:1},{h:'Sınıf',l:1},{h:'Mevcut'},{h:'Katılım'},{h:'Kat. %'},{h:'Ort.'},...REHI.map((i,j)=>({h:REHL[j],title:SEC.rehber.items[i]}))];
+  const row=g=>{const a=g.acc,A=a.A.rehber,rn=a.An.rehber,m=g.cls?a.n:null,kat=a.n;
+    return [cText(sl(g.sube),1),cText(g.reh,1),cText(g.sinif,1),cNum(g.mev),cNum(kat),cPct(g.mev?kat/g.mev:null),cScore(avg(A,rn,-1),m),...REHI.map(i=>cScore(A&&rn?A[i]/rn:null,m))]};
+  const pin=[row({sube:byC?SUBE:'Kurum',reh:'Tüm rehberler',sinif:'Tüm sınıflar',mev:tm,acc:tot})];
+  return mkTable('rehber',cols,pin,[...G.values()].map(row));
+}
+const BI=BQ.map((_,i)=>i).filter(i=>i!==BATT);
+const TEACH=(c,d)=>((c&&c.T)||{})[d]||'—';
+function tBrans(){
+  const rs=filtered(), byC=SUBE!=='*', DF=$('#fders').value;
+  const G=new Map();
+  rs.forEach(r=>{ const c=CL[r.s];
+    for(const d in r.D){ if(DF!=='*'&&d!==DF)continue; if(ATTEXCL&&r.D[d][BATT]!==BATTV)continue;
+      const tn=TOF(r,d),k=(byC?c.kod:c.sube)+'|'+d+'|'+tn; let g=G.get(k);
+      if(!g){g={sube:c.sube,sinif:byC?sinifAd(c):'',d,t:tn,n:0,a:new Array(15).fill(0),cls:new Set()};G.set(k,g)}
+      g.n++; g.cls.add(c.kod); const x=r.D[d]; for(let i=0;i<15;i++)g.a[i]+=SC(x[i]); } });
+  const cols=[{h:'Şube',l:1},{h:byC?'Sınıf':'Sınıf sayısı',l:byC?1:0},{h:'Ders',l:1},{h:'Öğretmen',l:1},{h:'n'},{h:'Ort.'},...BI.map(i=>({h:'M'+(i+1),title:BQ[i]}))];
+  const list=[...G.values()].sort((a,b)=>a.sube.localeCompare(b.sube,'tr')||DKEYS.indexOf(a.d)-DKEYS.indexOf(b.d)||a.sinif.localeCompare(b.sinif));
+  const rows=list.map(g=>[cText(sl(g.sube),1),byC?cText(g.sinif,1):cNum(g.cls.size),cText(DERS[g.d],1),cText(g.t,1),cNum(g.n),cScore(avg(g.a,g.n,BATT),g.n),...BI.map(i=>cScore(g.a[i]/g.n,g.n))]);
+  return mkTable('brans',cols,[],rows)+`<p class="sub" style="margin-top:8px">M1-M15 sütunlarının üzerine gelince madde metni görünür.</p><details class="ob" open><summary>M1-M15 ne demek? (M = madde)</summary><ol style="margin:8px 0 0;padding-left:22px">${BQ.map((q,i)=>`<li value="${i+1}"><b>M${i+1}</b> ${esc(q)}${i===BATT?' <span class="tag">dikkat maddesi</span>':''}</li>`).join('')}</ol></details>`;
+}
+
+function tOgr(){
+  const byS=SUBE!=='*', M=new Map();
+  SIN.filter(c=>!byS||c.sube===SUBE).forEach(c=>dersOf(c).forEach(d=>{const t=c.T[d],k=t+'|'+d;if(!M.has(k))M.set(k,new Set());M.get(k).add(c.sube)}));
+  const opts=[...M.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr')).map(([k,ss])=>{const [t,d]=k.split('|');return [k,`${t} · ${DERS[d]} · ${[...ss].join(', ')}`]});
+  if(!opts.length) return '<p class="sub">Öğretmen bulunamadı.</p>';
+  let cur=($('#fogr')||{}).value; if(!opts.some(o=>o[0]===cur))cur=opts[0][0];
+  const [s,d]=cur.split('|'), sub=[...M.get(cur)].join(', ');
+  const rs=filtered().filter(r=>r.D[d]&&TOF(r,d)===s&&(!ATTEXCL||r.D[d][BATT]===BATTV));
+  const n=rs.length, tot=new Array(15).fill(0), cnt=BQ.map(()=>[0,0,0,0,0]), bySin=new Map();
+  rs.forEach(r=>{const x=r.D[d];let g=bySin.get(r.s);if(!g){g={n:0,a:new Array(15).fill(0)};bySin.set(r.s,g)}g.n++;for(let i=0;i<15;i++){if(x[i]==null)continue;tot[i]+=SC(x[i]);g.a[i]+=SC(x[i]);cnt[i][x[i]]++}});
+  const ort=n?avg(tot,n,BATT):null;
+  const sel=`<div class="ctl"><div class="field"><label for="fogr">Öğretmen</label><select id="fogr">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`).join('')}</select></div></div>`;
+  const hd=`<h3 style="margin:6px 0">${esc(s)} · ${esc(DERS[d])} · ${esc(sub)}</h3><p class="sub">${n} öğrenci değerlendirdi. Genel ortalama: <b>${ort==null?'–':fmt(ort)}</b>. Kurum ortalaması ile karşılaştırma için Branş öğretmenleri sekmesine bakabilirsin.</p>`;
+  if(!n) return sel+hd+'<p class="sub">Bu öğretmen için henüz yanıt yok.</p>';
+  const cols=[{h:'Madde',l:1},{h:'Soru',l:1},{h:'Puan'},{h:'A'},{h:'B'},{h:'C'},{h:'D'},{h:'E'}];
+  const rows=BI.map(i=>[cText('M'+(i+1),1),cText(BQ[i],1),cScore(tot[i]/n,n),...cnt[i].map(cNum)]);
+  const sinRows=[...bySin.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,g])=>`<tr><td class="l">${esc(sinifAd(CL[k]))}</td><td>${g.n}</td><td class="${band(avg(g.a,g.n,BATT))}">${fmt(avg(g.a,g.n,BATT))}</td></tr>`).join('');
+  const op=rs.map(r=>({s:r.s,t:((r.acik||{})['d:'+d]||'').trim()})).filter(x=>x.t);
+  return sel+hd+mkTable('ogr',cols,[],rows)+
+   `<h3 style="margin:16px 0 6px">Sınıflara göre</h3><div class="tw"><table><thead><tr><th class="l">Sınıf</th><th>n</th><th>Ort.</th></tr></thead><tbody>${sinRows}</tbody></table></div>`+
+   `<h3 style="margin:16px 0 6px">Açık uçlu görüşler (${op.length})</h3>`+(op.map(i=>`<div class="ob-item"><small>${esc(i.s)} › ${esc(DERS[d])}</small>${esc(i.t)}</div>`).join('')||'<p class="sub">Bu ders için yazılmış görüş yok.</p>');
+}
+function wireOgr(){ if(!$('#fogr'))return; $('#fogr').onchange=()=>{$('#out').innerHTML=tOgr();wireOgr()} }
+function tAcik(){
+  const rs=filtered().filter(r=>r.acik&&Object.keys(r.acik).some(k=>r.acik[k]&&r.acik[k].trim()));
+  const sel=($('#fsinif')||{}).value||'*', bk=($('#fbaslik')||{}).value||'*';
+  const sinifs=SIN.filter(c=>SUBE==='*'||c.sube===SUBE);
+  let items=[];
+  rs.forEach(r=>{ if(sel!=='*'&&r.s!==sel)return; for(const k in r.acik){ const t=(r.acik[k]||'').trim(); if(!t||(bk!=='*'&&k!==bk))continue; items.push({s:r.s,sube:r._sube,k,t,demo:r.demo}); } });
+  items.sort((a,b)=>a.sube.localeCompare(b.sube,'tr')||a.s.localeCompare(b.s)||a.k.localeCompare(b.k));
+  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`).join('');
+  return `<div class="ctl"><div class="field"><label for="fsinif">Sınıf</label><select id="fsinif">${opt([['*','Tüm sınıflar'],...sinifs.map(c=>[c.kod,c.kod])],sel)}</select></div>
+  <div class="field"><label for="fbaslik">Başlık / ders</label><select id="fbaslik">${opt([['*','Tümü'],...Object.keys(LBL).map(k=>[k,LBL[k]])],bk)}</select></div></div>
+  <p class="sub">${items.length} görüş${items.length>150?' (ilk 150 gösteriliyor)':''}. Şube → sınıf → başlık sırasıyla toplanır.</p>`+
+  items.slice(0,150).map(i=>`<div class="ob-item"><small>${esc(i.sube)} › ${esc(i.s)} › ${esc(LBL[i.k])}${i.demo?' <span class="tag">örnek</span>':''}</small>${esc(i.t)}</div>`).join('');
+}
+function tSorular(){
+  return `<div class="sq"><p class="sub">Başlıklar, maddeler ve dikkat maddeleri gerçek sistemde Sheets'teki "Sorular" sekmesinden okunacak. Başlık adını değiştirince ekranlar ve raporlar kendiliğinden güncellenecek. Bu prototipte yalnızca listeleniyor.</p>`+
+  SECS.map(s=>`<h3>${esc(s.t)} <small style="font-weight:400;color:var(--muted)">(${s.items.length} madde)</small></h3><ol>${s.items.map((q,i)=>`<li>${esc(q)}${s.att===i?`<span class="tag">dikkat maddesi · doğru: ${SHOW[s.attV][0]}</span>`:''}</li>`).join('')}</ol>`).join('')+
+  `<h3>Branş öğretmeni maddeleri <small style="font-weight:400;color:var(--muted)">(her ders için 15 madde)</small></h3><ol>${BQ.map((q,i)=>`<li>${esc(q)}${i===BATT?'<span class="tag">dikkat maddesi · doğru: C</span>':''}</li>`).join('')}</ol></div>`;
+}
+function tIlerleme(){
+  const rs=base(), cnt=new Map(); rs.forEach(r=>cnt.set(r.s,(cnt.get(r.s)||0)+1));
+  const st=(n,m)=>n<=0?['bas','Başlamadı']:n>=m?['tam','Tamamlandı']:['dev','Devam ediyor'];
+  const bar=(n,m)=>{const p=m?Math.min(100,Math.round(n/m*100)):0;return `<div class="pb"><i style="width:${p}%"></i></div><b class="pp">%${p}</b>`};
+  const subs=SUBELER.filter(x=>SUBE==='*'||x===SUBE);
+  let T=0,N=0,C={bas:0,dev:0,tam:0};
+  const blocks=subs.map(sb=>{const cs=SIN.filter(c=>c.sube===sb);let t=0,n=0;const sc={bas:0,dev:0,tam:0};
+    const rows=cs.map(c=>{const k=cnt.get(c.kod)||0,[cl,lb]=st(k,c.mevcut);sc[cl]++;C[cl]++;t+=c.mevcut;n+=Math.min(k,c.mevcut);
+      return `<tr><td class="l">${esc(sinifAd(c))}</td><td>${k} / ${c.mevcut}</td><td class="l bw">${bar(k,c.mevcut)}</td><td class="l"><span class="st ${cl}">${lb}</span></td></tr>`}).join('');
+    T+=t;N+=n;
+    return `<details class="ob ilr"${SUBE!=='*'?' open':''}><summary><span class="sn">${esc(sl(sb))}</span><span class="sm">${n} / ${t} öğrenci · ${sc.tam} tamam, ${sc.dev} devam, ${sc.bas} başlamadı</span>${bar(n,t)}</summary>
+    <div class="tw"><table><thead><tr><th class="l">Sınıf</th><th>Yapan / mevcut</th><th class="l">İlerleme</th><th class="l">Durum</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}).join('');
+  return `<div class="ilr-top"><div><b class="big">%${T?Math.round(N/T*100):0}</b><span>${N} / ${T} öğrenci anketi tamamladı</span></div>${bar(N,T)}
+   <div class="ilr-ch"><span class="st tam">Tamamlandı: ${C.tam}</span><span class="st dev">Devam ediyor: ${C.dev}</span><span class="st bas">Başlamadı: ${C.bas}</span></div></div>
+   <p class="sub">Sayfa açık kaldıkça 15 saniyede bir kendiliğinden yenilenir. Bir şubenin üstüne dokununca sınıfları açılır.</p>`+blocks;
+}
+const TABS=[['ilerleme','İlerleme',tIlerleme],['sube','Şube karnesi',tSube],['rehber','Rehber',tRehber],['brans','Branş öğretmenleri',tBrans],['ogr','Öğretmen karnesi',tOgr],['acik','Açık uçlu görüşler',tAcik],['sorular','Sorular',tSorular]];
+function renderPanel(){
+  MINN=1;
+  $('#tabs').innerHTML=TABS.map(t=>`<button role="tab" data-t="${t[0]}" aria-selected="${t[0]===TAB}">${t[1]}</button>`).join('');
+  $('#fdw').hidden=TAB!=='brans';
+  $('#chips').innerHTML=`<span class="chip">Örnek yanıt: ${DEMO.length}</span><span class="chip">Bu tarayıcıda gönderilen gerçek yanıt: ${REAL.length}</span><span class="chip">${SIN.length} sınıf · ${SUBELER.length} şube</span>`;
+  const f=TABS.find(t=>t[0]===TAB)[2];
+  $('#out').innerHTML=base().length||TAB==='sorular'?f():'<p class="sub">Henüz yanıt yok. "Örnek veriyi yenile" ile örnek yanıt üretebilir ya da öğrenci ekranından anketi doldurabilirsin.</p>';
+  if(TAB==='acik')wireAcik(); if(TAB==='ogr')wireOgr();
+}
+function wireAcik(){ if(!$('#fsinif')||!$('#fbaslik'))return; const h=()=>{const a=$('#fsinif').value,b=$('#fbaslik').value;$('#out').innerHTML=tAcik();$('#fsinif').value=a;$('#fbaslik').value=b;wireAcik()}; $('#fsinif').onchange=h; $('#fbaslik').onchange=h; }
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2200)}
+
+/* ---------- öğrenci akışı ---------- */
+const S={};
+/* Canlı kullanım: Apps Script web uygulaması adresini buraya yapıştır. Boşsa yanıtlar sadece bu cihazda tutulur (deneme). */
+const API='https://script.google.com/macros/s/AKfycbwWNEuO0Z00sMdo_YSlvIy6i6Tqm178WWuG1PmU4kb_YGRaKsfbsGtZA0y4Cr7JM_-SKQ/exec';
+const ADM=false;
+const SNF0=(()=>{try{return new URLSearchParams(location.search).get('s')||''}catch(e){return ''}})();
+const ASC=t=>String(t||'').replace(/Ş/g,'S').replace(/İ/g,'I').replace(/Ç/g,'C').replace(/Ğ/g,'G').replace(/Ö/g,'O').replace(/Ü/g,'U').toUpperCase();
+const SNF=(SIN.find(c=>ASC(c.kod)===ASC(SNF0))||{}).kod||'';
+const SUBEKOD={"121":"Beylikdüzü","082":"Kağıthane","114":"Üsküdar","081":"Yeşilpınar"};
+const LB=['Katılıyorum','Kısmen katılıyorum','Kararsızım','Katılmıyorum','Hiç katılmıyorum'];
+function stuStart(){
+  if(SNF&&SNF.indexOf('__')<0&&CL[SNF]&&!S.qrDone){const c=CL[SNF];S.qrDone=1;
+    $('#stu').innerHTML=`<div class="card"><h2>Eğitim Değerlendirme Anketi</h2><p class="sub">Cevaplarınız anonimdir. Adınız hiçbir yerde sorulmaz ve kaydedilmez. Doğru ya da yanlış cevap yoktur.</p><div class="qrc"><div><small>Şube</small><b>${esc(c.sube)}</b></div><div><small>Sınıf</small><b>${esc(sinifAd(c))}</b></div></div><button class="btn" id="sgo">Ankete başla</button><p class="sub" style="margin-top:10px;font-size:13px">Sınıfın yanlışsa öğretmenine söyle.</p></div>`;
+    $('#sgo').onclick=()=>{S.c=c;S.d=dersOf(c);S.pg=0;S.sc=0;S.ans={};S.acik={};S.d.forEach(x=>S.ans['d:'+x]=new Array(15).fill(null));stuStep()};return}
+  const kodlar=Object.keys(SUBEKOD).sort((a,b)=>SUBEKOD[a].localeCompare(SUBEKOD[b],'tr'));
+  $('#stu').innerHTML=`<div class="card"><h2>Eğitim Değerlendirme Anketi</h2><p class="sub">Cevaplarınız anonimdir. Adınız hiçbir yerde sorulmaz ve kaydedilmez. Doğru ya da yanlış cevap yoktur.</p>
+  <div class="field"><label for="skod">Şube kodu</label><input id="skod" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="3 haneli şube kodu"><div id="skm" class="skm"></div></div>
+  <div class="field" id="ssw" hidden><label for="ssinif">Sınıf</label><select id="ssinif"></select></div>
+  <button class="btn" id="sgo" disabled>Ankete başla</button>
+  <details class="ob" style="margin-top:14px"><summary>Test için şube kodları</summary><div class="kodlar">${kodlar.map(k=>`<span><b>${k}</b> ${esc(SUBEKOD[k])}</span>`).join('')}</div></details>
+  <p class="sub" style="margin:12px 0 0;font-size:13px">Sınıfına özel QR kodu okuttuysan sınıfın kendiliğinden gelir.</p></div>`;
+  $('#skod').oninput=()=>{
+    const v=$('#skod').value.replace(/\D/g,''); $('#skod').value=v;
+    const sb=SUBEKOD[v], m=$('#skm');
+    if(sb){m.textContent='Şube: '+sb;m.className='skm ok';
+      $('#ssinif').innerHTML=SIN.filter(c=>c.sube===sb).map(c=>`<option value="${c.kod}">${esc(sinifAd(c))}</option>`).join('');
+      $('#ssw').hidden=false;$('#sgo').disabled=false}
+    else{m.textContent=v.length===3?'Bu şube kodu bulunamadı.':'';m.className='skm bad';$('#ssw').hidden=true;$('#sgo').disabled=true}
+  };
+  $('#sgo').onclick=()=>{S.c=CL[$('#ssinif').value];S.d=dersOf(S.c);S.pg=0;S.sc=0;S.ans={};S.acik={};S.d.forEach(x=>S.ans['d:'+x]=new Array(15).fill(null));stuStep()};
+}
+function secDesc(sc){
+  if(sc.t==='a'){const s=SEC[sc.k];return {key:'a:'+sc.k,title:s.t,items:s.items,
+    sub:sc.k==='rehber'?'Rehber öğretmeniniz: '+(S.c.rehber||'—'):sc.k==='danisman'?'Danışman öğretmeniniz: '+(S.c.danisman||'—'):sc.k==='mudur'?S.c.sube+' şube müdürü':''}}
+  return {key:'m:'+sc.i,title:(sc.i+1)+'. '+BQ[sc.i],items:[],sub:'Sınıfınıza giren her öğretmen için ayrı işaretle.'};
+}
+const pageList=pg=>(pg===0?SECS.map(s=>({t:'a',k:s.k})):BQ.map((_,i)=>({t:'m',i}))).map(secDesc);
+/* bir bölümün hücreleri: [dizi, sıra] çiftleri. Madde bölümü (m:i) tüm derslerin i. maddesini toplar */
+function secCells(key){
+  if(key[0]==='m'){const i=+key.slice(2);return S.d.map(d=>[S.ans['d:'+d],i])}
+  return (S.ans[key]||[]).map((_,i)=>[S.ans[key],i]);
+}
+function prog(){let t=0,d=0;Object.values(S.ans).forEach(a=>{t+=a.length;a.forEach(v=>{if(v!==null)d++})});return [d,t]}
+/* Ekran ekran akış: her bölüm (idare) ve her öğretmen sorusu ayrı ekran, en sonda açık uçlu görüşler */
+const SCR=()=>[...SECS.map(x=>secDesc({t:'a',k:x.k})),...BQ.map((_,i)=>secDesc({t:'m',i}))];
+const HU=[220,160,28,265,190,340,95,45,205,300,130,15,240,175,60,280,110,250,150,320,80,200];
+const LB2=[['','Katılıyorum'],['Kısmen','katılıyorum'],['','Kararsızım'],['','Katılmıyorum'],['Hiç','katılmıyorum']];
+function scDone(k){return secCells(k).every(([a,i])=>a[i]!==null)}
+function barH(){const b=document.querySelector('.bar');return b?b.offsetHeight+(parseFloat(getComputedStyle(b).top)||0):0}
+function stkBottom(){let m=barH();document.querySelectorAll('#stu .sx-top,#stu .sx-hq,#stu .sx-hd').forEach(e=>{if(getComputedStyle(e).position==='sticky')m=Math.max(m,e.getBoundingClientRect().bottom)});return m}
+function stuStep(){
+  if(S.sc===undefined)S.sc=0;
+  const L=SCR();
+  SECS.forEach(x=>{if(!S.ans['a:'+x.k])S.ans['a:'+x.k]=new Array(x.items.length).fill(null)});
+  const [d,t]=prog();
+  document.documentElement.style.setProperty('--sxh',HU[S.sc%HU.length]);
+  const top=`<div class="sx-top"><div class="sx-pr"><span>${S.sc<SECS.length?'İdare ve eğitim · '+esc(L[S.sc].title):S.sc<L.length?'Öğretmenleriniz · Soru '+(S.sc-SECS.length+1)+' / '+BQ.length:'Görüşleriniz'}</span><span id="pcnt">${d} / ${t}</span></div><div class="prog"><i id="pbar" style="width:${Math.round(d/t*100)}%"></i></div></div>`;
+  if(S.sc>=L.length){
+    const boxes=[...SECS.map(x=>['a:'+x.k,ACIKT[x.k]||x.t]),...S.d.map(x=>['d:'+x,DERS[x]+' öğretmenim ('+TEACH(S.c,x)+') ile ilgili izlenimlerim'])];
+    let h=top+`<div class="sx-m sx-in"><span class="sx-chip">Son adım</span><h2>Görüşleriniz</h2><p class="sub">Her başlık için görüşünüzü yazın. Söyleyecek bir şeyiniz yoksa "Görüş yok" yazabilirsiniz. Kimsenin adını yazmayın.</p>`+
+      `<h3 class="agrp">İdare ve eğitim ile ilgili görüş ve düşünceleriniz</h3>`+boxes.map(([k,l],n)=>(n===SECS.length?`<h3 class="agrp">Branş öğretmenleri ile ilgili görüş ve düşünceleriniz</h3>`:'')+`<div class="abox" data-b="${k}"><label class="al" for="ta${n}">${esc(l)} <span class="bd">–</span></label><textarea id="ta${n}" data-k="${k}" maxlength="600" rows="3">${esc(S.acik[k]||'')}</textarea></div>`).join('')+
+      `<div class="nav"><button class="btn ghost" id="sback">← Geri</button><button class="btn" id="ssend" disabled>Anketi gönder</button></div><p class="sub" id="aleft" style="text-align:right;margin-top:6px"></p></div>`;
+    $('#stu').innerHTML=h;
+    const need=boxes.map(b=>b[0]);
+    const upd=()=>{let left=0;need.forEach(k=>{const ok=(S.acik[k]||'').trim().length>=2;if(!ok)left++;const bd=document.querySelector('.abox[data-b="'+k+'"] .bd');if(bd){bd.textContent=ok?'✓':'–';bd.classList.toggle('ok',ok)}});$('#ssend').disabled=left>0;$('#aleft').textContent=left?left+' başlık kaldı':''};
+    document.querySelectorAll('#stu textarea').forEach(x=>x.oninput=()=>{S.acik[x.dataset.k]=x.value;upd()}); upd();
+    $('#sback').onclick=()=>{S.sc=L.length-1;stuStep()}; $('#ssend').onclick=stuSend; window.scrollTo(0,0); return;
+  }
+  const sc=L[S.sc],key=sc.key,isM=key[0]==='m';
+  const hd=`<div class="sx-hd">${LB2.map(([x,y],v)=>`<span class="k${v}"><b>${'ABCDE'[v]}</b>${x||'&nbsp;'}<br>${y}</span>`).join('')}</div>`;
+  const btns=(a,i)=>`<div class="sx-g5">${[0,1,2,3,4].map(v=>`<button class="sx-c k${v}" data-v="${v}" aria-pressed="${a[i]===v}" aria-label="${'ABCDE'[v]} ${LB[v]}">${'ABCDE'[v]}</button>`).join('')}</div>`;
+  let rows;
+  if(isM){const qi=+key.slice(2);rows=S.d.map((dk,ri)=>{const a=S.ans['d:'+dk];return `<div class="sx-r${a[qi]!==null?' dn':''}" data-ri="${ri}" data-d="${dk}"><div class="sx-t"><b>${esc(DERS[dk])}</b><small>${esc(TEACH(S.c,dk))}</small></div>${btns(a,qi)}</div>`}).join('')}
+  else{const a=S.ans[key];rows=sc.items.map((q,i)=>`<div class="sx-r${a[i]!==null?' dn':''}" data-ri="${i}"><div class="sx-t"><b>${i+1}. ${esc(q)}</b></div>${btns(a,i)}</div>`).join('')}
+  let h=top+`<div class="sx-m sx-in" id="sxm"><span class="sx-chip">${isM?'Soru '+(S.sc-SECS.length+1)+' / '+BQ.length:'Bölüm '+(S.sc+1)+' / '+SECS.length}</span>`+
+    (isM?`<p class="sub" style="margin:6px 0 4px">Sınıfına giren her öğretmen için bir şık seç. Bitince sıradaki soru kendiliğinden gelir.</p><div class="sx-hq">${esc(sc.title)}</div>`:`<h2>${esc(sc.title)}</h2><p class="sub">${sc.sub?esc(sc.sub)+'. ':''}Her madde için bir şık seç. Bitince sıradaki ekran kendiliğinden gelir.</p>`)+
+    hd+rows+`<div class="nav"><button class="btn ghost" id="sback" ${S.sc?'':'disabled'}>← Geri</button><button class="btn" id="snext">Sonraki →</button></div>${ADMIN?'<p class="sub" style="text-align:right">Yönetici: boş geçebilirsin</p>':''}</div><button class="sx-left" id="sxleft" hidden></button>`;
+  $('#stu').innerHTML=h;
+  window.scrollTo(0,0);
+  setStk(); setTimeout(()=>{setStk();sxLeft()},350);
+}
+function setStk(){const r=document.documentElement.style,tp=document.querySelector('#stu .sx-top'),hq=document.querySelector('#stu .sx-hq'),hd=document.querySelector('#stu .sx-hd');const b=barH()-1;r.setProperty('--sxb',b+'px');r.setProperty('--sxt',(b+(tp?tp.offsetHeight:0))+'px');r.setProperty('--sxq',(hq?hq.offsetHeight:0)+'px');r.setProperty('--sxs',((tp?tp.offsetHeight:0)+(hq?hq.offsetHeight:0)+(hd?hd.offsetHeight+10:0))+'px')}
+function curArr(){const L=SCR(),sc=L[S.sc];if(!sc)return [];return secCells(sc.key).map(([a,i])=>a[i])}
+function firstMiss(after){const v=curArr(),rs=[...document.querySelectorAll('#stu .sx-r')];let j=v.findIndex((x,k)=>x===null&&(after===undefined||k>after));if(j<0)j=v.findIndex(x=>x===null);return j<0?null:rs[j]}
+function toRow(r){const se=document.scrollingElement||document.documentElement;const go=()=>Math.max(0,se.scrollTop+r.getBoundingClientRect().top-stkBottom()-12);try{se.scrollTo({top:go(),behavior:'smooth'})}catch(e){se.scrollTop=go()}setTimeout(()=>{if(Math.abs(r.getBoundingClientRect().top-stkBottom()-12)>30)se.scrollTop=go()},700)}
+function sxSay(t,warn){const o=$('#sxsay');if(o)o.remove();document.body.insertAdjacentHTML('beforeend',`<div class="sx-ok${warn?' warn':''}" id="sxsay">${esc(t)}</div>`);setTimeout(()=>{const x=$('#sxsay');if(x)x.remove()},warn?2200:1100)}
+function goMiss(){const r=firstMiss();if(!r)return;toRow(r);r.classList.remove('miss');void r.offsetWidth;r.classList.add('miss')}
+function sxLeft(){const L=$('#sxleft');if(!L)return;const v=curArr(),n=v.filter(x=>x===null).length,rs=[...document.querySelectorAll('#stu .sx-r')],sb=stkBottom();const hid=rs.map((r,k)=>{if(v[k]!==null)return 0;const b=r.getBoundingClientRect();return b.top>innerHeight-60?1:(b.bottom<sb+30?-1:0)});const up=hid.includes(-1),dn=hid.includes(1);if(n&&(up||dn)){L.hidden=false;L.textContent=(up&&!dn?'↑ ':'↓ ')+n+' madde kaldı'}else L.hidden=true}
+addEventListener('scroll',()=>{if(!$('#stu').hidden)sxLeft()},{passive:true});
+addEventListener('resize',()=>{if($('#sxm'))setStk()});
+let sxT=null;
+function sxGo(n){clearTimeout(sxT);const m=$('#sxm');if(m){m.classList.remove('sx-in');m.classList.add('sx-out')}sxT=setTimeout(()=>{S.sc=n;stuStep()},260)}
+$('#stu').onclick=e=>{
+  if(e.target.id==='sxleft'){goMiss();return}
+  if(e.target.id==='sback'&&S.sc>0&&S.sc<SCR().length){clearTimeout(sxT);S.sc--;stuStep();return}
+  if(e.target.id==='snext'){clearTimeout(sxT);const L=SCR(),k=L[S.sc].key;if(!scDone(k)&&!ADMIN){const n=curArr().filter(x=>x===null).length;sxSay('İşaretlenmemiş '+n+' madde var',true);goMiss();return}S.sc++;stuStep();return}
+  const b=e.target.closest('.sx-c');if(!b)return;
+  const L=SCR(),sc=L[S.sc],key=sc.key,row=b.closest('.sx-r'),ri=+row.dataset.ri;
+  let arr,idx;if(key[0]==='m'){arr=S.ans['d:'+row.dataset.d];idx=+key.slice(2)}else{arr=S.ans[key];idx=ri}
+  const was=scDone(key);arr[idx]=+b.dataset.v;
+  row.querySelectorAll('.sx-c').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));row.classList.add('dn');
+  const [d,t]=prog();$('#pbar').style.width=Math.round(d/t*100)+'%';$('#pcnt').textContent=d+' / '+t;
+  sxLeft();
+  const nr=firstMiss(ri);if(nr){const r=nr.getBoundingClientRect();if(r.bottom>innerHeight-70||r.top<stkBottom())setTimeout(()=>toRow(nr),180)}
+  if(!was&&scDone(key)){const last=S.sc===L.length-1;sxSay('✓ Tamamlandı · '+(last?'Sıradaki: Görüşleriniz':S.sc===SECS.length-1?'Sıradaki: Öğretmenleriniz':'Sıradaki '+(S.sc<SECS.length?'bölüm':'soru')));clearTimeout(sxT);sxT=setTimeout(()=>sxGo(S.sc+1),650)}
+};
+const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
+async function postApi(p){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p),signal:ctl.signal});return await res.json()}catch(e){return null}finally{clearTimeout(tm)}}
+async function sendApi(p){for(let i=0;i<9;i++){const j=await postApi(p);if(j&&j.ok)return true;await new Promise(r=>setTimeout(r,Math.min(20000,1500*Math.pow(2,i))*(0.5+Math.random())))}return false}
+const thanks=()=>{$('#stu').innerHTML=`<div class="card"><h2>Teşekkürler</h2><p class="sub">Cevaplarınız anonim olarak alındı. Sonuçları yalnızca kurum yönetimi görür.</p>${API?'<p class="sub" id="sstat"></p>':'<button class="btn" id="sagain">Başka bir öğrenci için dene</button>'}</div>`;if($('#sagain'))$('#sagain').onclick=stuStart;window.scrollTo(0,0)};
+async function stuSend(){
+  const A={},D={};
+  SECS.forEach(s=>A[s.k]=S.ans['a:'+s.k]); S.d.forEach(d=>D[d]=S.ans['d:'+d]);
+  const acik={}; for(const k in S.acik){const t=(S.acik[k]||'').trim(); if(t)acik[k]=t}
+  const r={s:S.c.kod,_sube:S.c.sube,demo:false,d:new Date().toISOString().slice(0,10),A,D,acik,T:Object.assign({},S.c.T)}; r.ok=isOk(r);
+  if(!API){REAL.push(r); saveReal(); refreshAll(); SRC='real'; $('#fsrc').value='real'; thanks(); return}
+  const T={};S.d.forEach(d=>T[d]=S.c.T[d]);
+  const p={id:uid(),k:S.c.kod.slice(-3),s:S.c.kod,r:{v:2,d:r.d,A,D,acik,T,reh:S.c.rehber,dan:S.c.danisman}};
+  /* öğrenci beklemez: teşekkür hemen gösterilir, gönderim arka planda (kalıcı kuyrukla) sürer */
+  outPush(p); thanks(); flushOut();
+}
+const OUTK='anket_outbox';
+function outGet(){try{return JSON.parse(localStorage.getItem(OUTK)||'[]')}catch(e){return []}}
+function outSet(a){try{localStorage.setItem(OUTK,JSON.stringify(a))}catch(e){}}
+let MEMOUT=[];
+function outPush(p){MEMOUT.push(p);const a=outGet();a.push(p);outSet(a)}
+let FLUSHING=false;
+async function flushOut(){
+  if(FLUSHING)return; FLUSHING=true;
+  try{
+    const st=()=>{const el=$('#sstat');if(el)el.innerHTML=pend()?'<span class="pend">Kaydediliyor… sayfayı birkaç saniye açık tut.</span>':'<span class="done">✓ Kaydedildi. Sayfayı kapatabilirsin.</span>'};
+    const pend=()=>MEMOUT.length||outGet().length;
+    const all=()=>{const m=new Map();outGet().concat(MEMOUT).forEach(p=>m.set(p.id,p));return [...m.values()]};
+    st();
+    for(let q=all();q.length;q=all()){
+      const p=q[0];
+      const ok=await sendApi(p);
+      if(ok){MEMOUT=MEMOUT.filter(x=>x.id!==p.id);outSet(outGet().filter(x=>x.id!==p.id));st()}
+      else{const el=$('#sstat');if(el)el.innerHTML='<span class="pend">Bağlantı sorunu. İnternet gelince kendiliğinden gönderilecek, sayfayı kapatma.</span>';await new Promise(r=>setTimeout(r,8000))}
+    }
+    st();
+  }finally{FLUSHING=false}
+}
+window.addEventListener('beforeunload',e=>{if(API&&(MEMOUT.length)){e.preventDefault();e.returnValue=''}});
+window.addEventListener('online',()=>{if(API)flushOut()});
+if(API&&outGet().length)setTimeout(flushOut,1500);
+
+/* ---------- kabuk ---------- */
+function mode(m){
+  const stu=m==='stu';
+  $('#stu').hidden=!stu; $('#pan').hidden=stu; document.body.classList.toggle('stu-on',stu);
+  $('#m-stu').setAttribute('aria-pressed',String(stu)); $('#m-pan').setAttribute('aria-pressed',String(!stu));
+  if(stu&&!$('#stu').innerHTML.trim())stuStart();
+  if(!stu)renderPanel();
+  window.scrollTo(0,0);
+}
+$('#m-stu').onclick=()=>mode('stu'); $('#m-pan').onclick=()=>mode('pan');
+$('#fsube').innerHTML=`<option value="*">Tüm şubeler</option>`+SUBELER.map(s=>`<option value="${esc(s)}">${esc(sl(s))}</option>`).join('');
+$('#fders').innerHTML=`<option value="*">Tüm dersler</option>`+DKEYS.map(d=>`<option value="${d}">${esc(DERS[d])}</option>`).join('');
+$('#fsube').onchange=()=>{SUBE=$('#fsube').value;renderPanel()};
+$('#fders').onchange=renderPanel;
+if($('#fsrc'))$('#fsrc').onchange=()=>{SRC=$('#fsrc').value;renderPanel()};
+$('#b-clearreal').onclick=()=>{REAL=[];saveReal();refreshAll();renderPanel();toast('Denemelerin silindi')};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){TAB=b.dataset.t;renderPanel()}};
+$('#out').onclick=e=>{const th=e.target.closest('th');if(!th)return;const tab=th.closest('table').dataset.tab,c=+th.dataset.c,st=SORTS[tab];if(!st)return;if(st.col===c)st.dir=-st.dir;else{st.col=c;st.dir=1}renderPanel()};
+$('#b-regen').onclick=()=>{DEMO=genDemo(Math.floor(Math.random()*1e6)+1);refreshAll();renderPanel();toast('Örnek veri yenilendi')};
+$('#b-clear').onclick=()=>{DEMO=[];refreshAll();renderPanel();toast('Örnek veri silindi')};
+$('#b-copy').onclick=()=>{
+  if(!LASTTSV){toast('Önce bir tablo sekmesi aç');return}
+  const fb=()=>{const t=document.createElement('textarea');t.value=LASTTSV;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Kopyalandı, Excel\'e yapıştırabilirsin')}catch(e){toast('Kopyalanamadı')}t.remove()};
+  try{navigator.clipboard.writeText(LASTTSV).then(()=>toast('Kopyalandı, Excel\'e yapıştırabilirsin'),fb)}catch(e){fb()}
+};
+REAL=API?[]:loadReal(); DEMO=[]; refreshAll();
+const ADMIN=ADM||location.hash==='#yonetim';
+if(API){
+  ['#b-regen','#b-clear','#b-clearreal'].forEach(s=>$(s).style.display='none');
+  $('#fsrc').parentElement.style.display='none';
+  $('#b-load').style.display=''; /* TEST: şifre kutusu gizli; canlıda şifreyi açarken bu satıra $('#pkey').style.display='' ekle */
+  let busy=false, lastN=-1;
+  const loadSrv=async manual=>{
+    if(busy)return; busy=true;
+    const b=$('#b-load'); if(manual){b.disabled=true;b.textContent='Yükleniyor…'}
+    let j=null;try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'data',key:''})});j=await res.json()}catch(e){}
+    b.disabled=false;b.textContent='Yenile'; busy=false;
+    if(!j||!j.ok){if(manual)toast(j&&j.err==='yetkisiz'?'Yetkisiz':'Veri alınamadı, tekrar dene');return}
+    const seen=new Set(),nr=[];
+    j.rows.forEach(([id,k,s,js])=>{if(seen.has(id)||!CL[s])return;seen.add(id);try{const r=JSON.parse(js);r.s=s;r._sube=CL[s].sube;r.demo=false;r.ok=isOk(r);nr.push(r)}catch(e){}});
+    if(nr.length===lastN&&!manual)return;
+    lastN=nr.length;REAL=nr;SRC='real';refreshAll();renderPanel();if(manual)toast(REAL.length+' yanıt yüklendi');
+  };
+  $('#b-load').onclick=()=>loadSrv(true);
+  $('#b-load').textContent='Yenile';
+  if(ADMIN){loadSrv(false);setInterval(()=>{if(!document.hidden)loadSrv(false)},15000)}
+  if(!ADMIN){document.querySelector('.seg').style.display='none';document.querySelector('.brand small').textContent='Cevaplarınız anonimdir'}
+}
+SORTS.sube.col=SECS.length+5; SORTS.sube.dir=1; /* Genel sütunu, düşükten yükseğe */
+SORTS.rehber.col=6; SORTS.brans.col=5;
+mode(API?(ADMIN?'pan':'stu'):(location.hash==='#ogrenci'?'stu':'pan'));
+})();
+</script>
+
+</body>
+</html>
